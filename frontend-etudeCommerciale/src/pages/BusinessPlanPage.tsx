@@ -31,7 +31,10 @@ import Page7RemboursementCashflowForm from "../components/BusinessPlan/forms/Pag
 import Page8CompteResultatForm from "../components/BusinessPlan/forms/Page8CompteResultatForm";
 
 // Configuration des pages - Architecture modulaire
-import { PAGES_CONFIG, TOTAL_PAGES } from "../components/BusinessPlan/config/PagesConfig";
+import {
+  PAGES_CONFIG,
+  TOTAL_PAGES,
+} from "../components/BusinessPlan/config/PagesConfig";
 
 const BusinessPlanPage: React.FC = () => {
   const {} = useAuth();
@@ -215,13 +218,16 @@ const BusinessPlanPage: React.FC = () => {
 
   // Gestionnaire de mise à jour des données
   const handleDataUpdate = useCallback((updates: Partial<BusinessPlanData>) => {
-    setFormData(prev => ({ ...prev, ...updates }));
+    setFormData((prev) => ({ ...prev, ...updates }));
   }, []);
 
   // Gestionnaire de validation des pages
-  const handlePageValidation = useCallback((_pageNumber: number, _isValid: boolean) => {
-    // Validation handling logic can be added here if needed
-  }, []);
+  const handlePageValidation = useCallback(
+    (_pageNumber: number, _isValid: boolean) => {
+      // Validation handling logic can be added here if needed
+    },
+    []
+  );
 
   // Navigation entre pages
   const goToPage = (pageNumber: number) => {
@@ -242,12 +248,10 @@ const BusinessPlanPage: React.FC = () => {
     }
   };
 
-
   // Calcul de la progression
   const calculateProgress = () => {
     return Math.round((completedPages.length / TOTAL_PAGES) * 100);
   };
-
 
   // Sauvegarde automatique
   const saveBusinessPlan = async () => {
@@ -295,7 +299,6 @@ const BusinessPlanPage: React.FC = () => {
     }
   };
 
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#FBE3DA] via-white to-[#FBE3DA]">
       {/* Header avec progression */}
@@ -314,7 +317,7 @@ const BusinessPlanPage: React.FC = () => {
                   Business Plan - {formData.titre || "Nouveau projet"}
                 </h1>
                 <p className="text-sm text-gray-600">
-                  Étape {currentPage} sur 12 • {calculateProgress()}% complété
+                  Étape {currentPage} sur 8 • {calculateProgress()}% complété
                 </p>
               </div>
             </div>
@@ -368,13 +371,14 @@ const BusinessPlanPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar avec navigation */}
           <div className="lg:col-span-1">
-            <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-[#751F20]/10 p-6 sticky top-4">
-              <div className="flex items-center space-x-2 mb-6">
+            <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-[#751F20]/10 fixed left-4 top-24 bottom-4 w-80 flex flex-col z-40 lg:left-8 lg:w-80">
+              <div className="flex items-center space-x-2 mb-6 flex-shrink-0 p-6 pb-0">
                 <div className="w-2 h-8 bg-gradient-to-b from-[#751F20] to-[#8B2635] rounded-full"></div>
                 <h3 className="font-bold text-gray-900">Navigation</h3>
               </div>
 
-              <nav className="space-y-3">
+              <div className="px-6 pb-6">
+                <nav className="space-y-3">
                 {PAGES_CONFIG.map((page) => {
                   const isCompleted = isPageCompleted(page.id);
                   const isCurrent = currentPage === page.id;
@@ -431,12 +435,13 @@ const BusinessPlanPage: React.FC = () => {
                     </motion.button>
                   );
                 })}
-              </nav>
+                </nav>
+              </div>
             </div>
           </div>
 
           {/* Contenu principal */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-3 lg:ml-96 ml-0">
             <AnimatePresence mode="wait">
               {currentPage === 1 ? (
                 <Page1IdeeForm
@@ -500,7 +505,8 @@ const BusinessPlanPage: React.FC = () => {
                     Page {currentPage} - En développement
                   </h3>
                   <p className="text-gray-600">
-                    Cette page sera implémentée prochainement selon la structure CCI officielle.
+                    Cette page sera implémentée prochainement selon la structure
+                    CCI officielle.
                   </p>
                 </div>
               )}
@@ -524,10 +530,10 @@ const BusinessPlanPage: React.FC = () => {
 
               <div className="flex items-center space-x-4">
                 <div className="text-sm text-gray-600 font-medium">
-                  Étape {currentPage} sur 12
+                  Étape {currentPage} sur 8
                 </div>
                 <div className="flex space-x-1">
-                  {Array.from({ length: 12 }, (_, i) => (
+                  {Array.from({ length: 8 }, (_, i) => (
                     <div
                       key={i + 1}
                       className={`w-2 h-2 rounded-full transition-all duration-300 ${
@@ -544,10 +550,10 @@ const BusinessPlanPage: React.FC = () => {
 
               <Button
                 onClick={nextPage}
-                disabled={currentPage === 12}
+                disabled={currentPage === 8}
                 className="!bg-gradient-to-r from-[#751F20] to-[#8B2635] hover:from-[#5a1618] hover:to-[#6b1e2a] disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
               >
-                {currentPage === 12 ? "Terminer" : "Suivant"}
+                {currentPage === 8 ? "Terminer" : "Suivant"}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </motion.div>
