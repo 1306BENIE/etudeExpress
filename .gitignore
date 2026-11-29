@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets et configuration locale (ne jamais versionner)
+.env
+.env.*
+!.env.example
+
+# Tests et outillage
+coverage
+*.tsbuildinfo
