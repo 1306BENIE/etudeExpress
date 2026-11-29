@@ -1,118 +1,61 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import User, { IUser } from "../models/User";
+import User from "../models/User";
 import { createError } from "../middleware/errorHandler";
-import { AuthRequest } from "../middleware/auth";
+import { AuthRequest, signToken } from "../middleware/auth";
 
-const generateToken = (userId: string): string => {
-  const jwtSecret = process.env.JWT_SECRET;
-  if (!jwtSecret) {
-    throw new Error("JWT_SECRET not configured");
-  }
-
-  return jwt.sign({ userId }, jwtSecret, { expiresIn: "7d" });
-};
-
-const sanitizeUser = (user: IUser) => {
-  const { password, ...sanitizedUser } = user.toObject();
-  return sanitizedUser;
-};
-
-export const register = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
+export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { firstName, lastName, email, password, userType } = req.body;
+    const { firstName, lastName, email, password, userType } = req.body as {
+      firstName: string;
+      lastName: string;
+      email: string;
+      password: string;
+      userType: string;
+    };
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      throw createError("Un utilisateur avec cet email existe déjà", 400);
+    if (await User.exists({ email })) {
+      throw createError("Un compte existe déjà avec cet email", 409);
     }
 
-    // Create new user
-    const user = new User({
-      firstName,
-      lastName,
-      email,
-      password,
-      userType,
-    });
-
-    await user.save();
-
-    // Generate token
-    const token = generateToken(user._id?.toString() || "");
+    // Seuls les champs autorisés sont repris : impossible d'injecter un abonnement ou un statut.
+    const user = await User.create({ firstName, lastName, email, password, userType });
 
     res.status(201).json({
       success: true,
       message: "Compte créé avec succès",
-      data: {
-        user: sanitizeUser(user),
-        token,
-      },
+      data: { user: user.toJSON(), token: signToken(user.id as string) },
     });
   } catch (error) {
     next(error);
   }
 };
 
-export const login = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
+export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body as { email: string; password: string };
 
-    // Find user and include password for comparison
     const user = await User.findOne({ email }).select("+password");
-    if (!user || !user.isActive) {
+    // Message identique dans tous les cas pour ne pas révéler l'existence d'un compte.
+    if (!user || !user.isActive || !(await user.comparePassword(password))) {
       throw createError("Email ou mot de passe incorrect", 401);
     }
 
-    // Check password
-    const isPasswordValid = await user.comparePassword(password);
-    if (!isPasswordValid) {
-      throw createError("Email ou mot de passe incorrect", 401);
-    }
-
-    // Update last login
-    user.lastLogin = new Date();
-    await user.save();
-
-    // Generate token
-    const token = generateToken(user._id?.toString() || "");
+    await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
 
     res.json({
       success: true,
       message: "Connexion réussie",
-      data: {
-        user: sanitizeUser(user),
-        token,
-      },
+      data: { user: user.toJSON(), token: signToken(user.id as string) },
     });
   } catch (error) {
     next(error);
   }
 };
 
-export const getCurrentUser = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
+export const getCurrentUser = (req: AuthRequest, res: Response, next: NextFunction): void => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
-
-    res.json({
-      success: true,
-      data: sanitizeUser(req.user),
-    });
+    if (!req.user) throw createError("Authentification requise", 401);
+    res.json({ success: true, data: { user: req.user.toJSON() } });
   } catch (error) {
     next(error);
   }
@@ -124,26 +67,29 @@ export const updateProfile = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    const { firstName, lastName, avatar } = req.body;
+    const { firstName, lastName, avatar } = req.body as {
+      firstName?: string;
+      lastName?: string;
+      avatar?: string;
+    };
+    const updates: Record<string, string> = {};
+    if (firstName !== undefined) updates.firstName = firstName;
+    if (lastName !== undefined) updates.lastName = lastName;
+    if (avatar !== undefined) updates.avatar = avatar;
 
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
-      { firstName, lastName, avatar },
+      { $set: updates },
       { new: true, runValidators: true }
     );
-
-    if (!updatedUser) {
-      throw createError("Utilisateur introuvable", 404);
-    }
+    if (!updatedUser) throw createError("Utilisateur introuvable", 404);
 
     res.json({
       success: true,
       message: "Profil mis à jour avec succès",
-      data: sanitizeUser(updatedUser),
+      data: { user: updatedUser.toJSON() },
     });
   } catch (error) {
     next(error);
@@ -156,32 +102,24 @@ export const changePassword = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body as {
+      currentPassword: string;
+      newPassword: string;
+    };
 
-    // Get user with password
     const user = await User.findById(req.user._id).select("+password");
-    if (!user) {
-      throw createError("Utilisateur introuvable", 404);
-    }
+    if (!user) throw createError("Utilisateur introuvable", 404);
 
-    // Verify current password
-    const isCurrentPasswordValid = await user.comparePassword(currentPassword);
-    if (!isCurrentPasswordValid) {
+    if (!(await user.comparePassword(currentPassword))) {
       throw createError("Mot de passe actuel incorrect", 400);
     }
 
-    // Update password
     user.password = newPassword;
     await user.save();
 
-    res.json({
-      success: true,
-      message: "Mot de passe modifié avec succès",
-    });
+    res.json({ success: true, message: "Mot de passe modifié avec succès" });
   } catch (error) {
     next(error);
   }

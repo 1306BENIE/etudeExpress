@@ -1,9 +1,18 @@
 import { Response, NextFunction } from "express";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "crypto";
 import ChatMessage from "../models/ChatMessage";
+import Study from "../models/Study";
 import { AuthRequest } from "../middleware/auth";
 import { createError } from "../middleware/errorHandler";
-import { aiService } from "../services/aiService";
+import { aiService, ChatTurn } from "../services/aiService";
+
+const HISTORY_CONTEXT_SIZE = 10;
+const HISTORY_PAGE_SIZE = 100;
+
+const readSessionId = (req: AuthRequest): string | undefined => {
+  const value = req.header("x-session-id");
+  return value && value.trim().length > 0 ? value.trim() : undefined;
+};
 
 export const sendMessage = async (
   req: AuthRequest,
@@ -11,52 +20,50 @@ export const sendMessage = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { message, studyId } = req.body;
-    const sessionId = (req.headers["x-session-id"] as string) || uuidv4();
+    if (!req.user) throw createError("Authentification requise", 401);
+    const userId = req.user._id;
+    const { message, studyId } = req.body as { message: string; studyId?: string };
+    const sessionId = readSessionId(req) ?? randomUUID();
 
-    // Save user message
-    const userMessage = new ChatMessage({
-      userId: req.user?._id,
-      sessionId,
-      type: "user",
-      content: message,
-      studyId,
-    });
+    if (studyId && !(await Study.exists({ _id: studyId, userId }))) {
+      throw createError("Étude introuvable", 404);
+    }
 
-    await userMessage.save();
+    // Contexte : derniers échanges de CETTE conversation, de CET utilisateur uniquement.
+    const previous = await ChatMessage.find({ userId, sessionId })
+      .sort({ createdAt: -1 })
+      .limit(HISTORY_CONTEXT_SIZE)
+      .select("type content");
+    const history: ChatTurn[] = previous.reverse().map((msg) => ({
+      role: msg.type === "user" ? "user" : "assistant",
+      content: msg.content,
+    }));
 
-    // Generate AI response
     const startTime = Date.now();
-    const aiResponse = await aiService.generateChatResponse(message, {
-      userId: req.user?._id?.toString() || undefined,
-      studyId,
-      sessionId,
-    });
+    // Lève une erreur explicite si l'IA est indisponible : rien n'est enregistré dans ce cas.
+    const aiResponse = await aiService.generateChatResponse(message, history);
     const responseTime = Date.now() - startTime;
 
-    // Save bot message
-    const botMessage = new ChatMessage({
-      userId: req.user?._id,
+    await ChatMessage.create({ userId, sessionId, type: "user", content: message, studyId });
+    const botMessage = await ChatMessage.create({
+      userId,
       sessionId,
       type: "bot",
       content: aiResponse.content,
       studyId,
-      metadata: {
-        intent: aiResponse.intent,
-        confidence: aiResponse.confidence,
-        responseTime,
-      },
+      metadata: { intent: aiResponse.intent, aiModel: aiResponse.model, responseTime },
     });
-
-    await botMessage.save();
 
     res.json({
       success: true,
       data: {
-        id: botMessage._id,
-        type: "bot",
-        content: aiResponse.content,
-        timestamp: botMessage.createdAt,
+        sessionId,
+        message: {
+          id: botMessage.id as string,
+          type: "bot",
+          content: botMessage.content,
+          timestamp: botMessage.createdAt,
+        },
       },
     });
   } catch (error) {
@@ -70,36 +77,29 @@ export const getChatHistory = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const sessionId = req.headers["x-session-id"] as string;
-    const { studyId } = req.query;
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    if (!sessionId) {
-      throw createError("Session ID requis", 400);
-    }
+    const filter: Record<string, unknown> = { userId: req.user._id };
+    const sessionId = readSessionId(req);
+    if (sessionId) filter.sessionId = sessionId;
+    if (typeof req.query.studyId === "string") filter.studyId = req.query.studyId;
 
-    const query: any = { sessionId };
-    if (req.user) {
-      query.userId = req.user._id;
-    }
-    if (studyId) {
-      query.studyId = studyId;
-    }
-
-    const messages = await ChatMessage.find(query)
+    const messages = await ChatMessage.find(filter)
       .sort({ createdAt: 1 })
-      .limit(100);
-
-    const formattedMessages = messages.map((msg) => ({
-      id: msg._id,
-      type: msg.type,
-      content: msg.content,
-      timestamp: msg.createdAt,
-      studyId: msg.studyId,
-    }));
+      .limit(HISTORY_PAGE_SIZE);
 
     res.json({
       success: true,
-      data: formattedMessages,
+      data: {
+        messages: messages.map((msg) => ({
+          id: msg.id as string,
+          sessionId: msg.sessionId,
+          type: msg.type,
+          content: msg.content,
+          timestamp: msg.createdAt,
+          studyId: msg.studyId,
+        })),
+      },
     });
   } catch (error) {
     next(error);
@@ -112,22 +112,18 @@ export const clearChatHistory = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const sessionId = req.headers["x-session-id"] as string;
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    if (!sessionId) {
-      throw createError("Session ID requis", 400);
-    }
+    const filter: Record<string, unknown> = { userId: req.user._id };
+    const sessionId = readSessionId(req);
+    if (sessionId) filter.sessionId = sessionId;
 
-    const query: any = { sessionId };
-    if (req.user) {
-      query.userId = req.user._id;
-    }
-
-    await ChatMessage.deleteMany(query);
+    const { deletedCount } = await ChatMessage.deleteMany(filter);
 
     res.json({
       success: true,
       message: "Historique supprimé avec succès",
+      data: { deletedCount },
     });
   } catch (error) {
     next(error);

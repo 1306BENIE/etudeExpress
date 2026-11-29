@@ -1,55 +1,82 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from "express";
+import { config } from "../config/config";
 
 export interface AppError extends Error {
   statusCode?: number;
   isOperational?: boolean;
 }
 
+interface NormalizedError {
+  statusCode: number;
+  message: string;
+  isOperational: boolean;
+}
+
+const normalize = (err: AppError & { code?: number; errors?: Record<string, { message: string }> }): NormalizedError => {
+  if (err.isOperational && err.statusCode) {
+    return { statusCode: err.statusCode, message: err.message, isOperational: true };
+  }
+
+  switch (err.name) {
+    case "CastError":
+      return { statusCode: 404, message: "Ressource introuvable", isOperational: true };
+    case "ValidationError": {
+      const message = Object.values(err.errors ?? {})
+        .map((detail) => detail.message)
+        .join(", ");
+      return { statusCode: 400, message: message || "Données invalides", isOperational: true };
+    }
+    case "JsonWebTokenError":
+      return { statusCode: 401, message: "Token invalide", isOperational: true };
+    case "TokenExpiredError":
+      return { statusCode: 401, message: "Token expiré", isOperational: true };
+    default:
+      break;
+  }
+
+  if (err.name === "MongoServerError" && err.code === 11000) {
+    return { statusCode: 409, message: "Cette ressource existe déjà", isOperational: true };
+  }
+
+  // Erreur de parsing JSON du corps de la requête (express.json)
+  if ((err as { type?: string }).type === "entity.parse.failed") {
+    return { statusCode: 400, message: "Corps de requête JSON invalide", isOperational: true };
+  }
+  if ((err as { type?: string }).type === "entity.too.large") {
+    return { statusCode: 413, message: "Requête trop volumineuse", isOperational: true };
+  }
+
+  return {
+    statusCode: err.statusCode ?? 500,
+    message: err.message || "Erreur serveur interne",
+    isOperational: false,
+  };
+};
+
 export const errorHandler = (
   err: AppError,
-  req: Request,
+  _req: Request,
   res: Response,
-  next: NextFunction
+  // Express identifie un gestionnaire d'erreurs par ses 4 paramètres.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _next: NextFunction
 ): void => {
-  let error = { ...err };
-  error.message = err.message;
+  const { statusCode, message, isOperational } = normalize(err);
 
-  // Log error
-  console.error('Error:', err);
-
-  // Mongoose bad ObjectId
-  if (err.name === 'CastError') {
-    const message = 'Ressource introuvable';
-    error = { name: 'CastError', message, statusCode: 404 };
+  if (!isOperational) {
+    console.error("Erreur non gérée :", err);
+  } else if (statusCode >= 500 && !config.isTest) {
+    console.warn(`[${statusCode}] ${message}`);
   }
 
-  // Mongoose duplicate key
-  if (err.name === 'MongoServerError' && (err as any).code === 11000) {
-    const message = 'Cette ressource existe déjà';
-    error = { name: 'DuplicateError', message, statusCode: 400 };
-  }
+  // En production, une erreur inattendue ne doit jamais exposer ses détails techniques.
+  const safeMessage =
+    !isOperational && config.isProduction ? "Erreur serveur interne" : message;
 
-  // Mongoose validation error
-  if (err.name === 'ValidationError') {
-    const message = Object.values((err as any).errors).map((val: any) => val.message).join(', ');
-    error = { name: 'ValidationError', message, statusCode: 400 };
-  }
-
-  // JWT errors
-  if (err.name === 'JsonWebTokenError') {
-    const message = 'Token invalide';
-    error = { name: 'JsonWebTokenError', message, statusCode: 401 };
-  }
-
-  if (err.name === 'TokenExpiredError') {
-    const message = 'Token expiré';
-    error = { name: 'TokenExpiredError', message, statusCode: 401 };
-  }
-
-  res.status(error.statusCode || 500).json({
+  res.status(statusCode).json({
     success: false,
-    message: error.message || 'Erreur serveur interne',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    message: safeMessage,
+    ...(config.env === "development" && !isOperational ? { stack: err.stack } : {}),
   });
 };
 

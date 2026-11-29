@@ -1,83 +1,82 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import { 
-  register, 
-  login, 
-  getCurrentUser, 
-  updateProfile, 
-  changePassword 
-} from '../controllers/authController';
-import { authenticate } from '../middleware/auth';
-import { validate } from '../middleware/validation';
+import { Router } from "express";
+import { body } from "express-validator";
+import {
+  register,
+  login,
+  getCurrentUser,
+  updateProfile,
+  changePassword,
+} from "../controllers/authController";
+import { authenticate } from "../middleware/auth";
+import { validate } from "../middleware/validation";
 
 const router = Router();
 
-// Register validation
+export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
+
+// L'email est mis en minuscules sans être réécrit (les points Gmail sont conservés),
+// pour que l'adresse enregistrée soit exactement celle saisie par l'utilisateur.
+const emailRule = () =>
+  body("email")
+    .trim()
+    .isEmail()
+    .withMessage("Email invalide")
+    .bail()
+    .normalizeEmail({ all_lowercase: true, gmail_remove_dots: false, gmail_remove_subaddress: false })
+    .isLength({ max: 254 })
+    .withMessage("Email trop long");
+
+const passwordRule = (field: string) =>
+  body(field)
+    .isString()
+    .isLength({ min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })
+    .withMessage(
+      `Le mot de passe doit contenir entre ${PASSWORD_MIN_LENGTH} et ${PASSWORD_MAX_LENGTH} caractères`
+    );
+
+const nameRule = (field: string, label: string, optional = false) => {
+  const chain = body(field);
+  return (optional ? chain.optional() : chain)
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage(`${label} doit contenir entre 2 et 50 caractères`);
+};
+
 const registerValidation = [
-  body('firstName')
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Le prénom doit contenir entre 2 et 50 caractères'),
-  body('lastName')
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Le nom doit contenir entre 2 et 50 caractères'),
-  body('email')
-    .isEmail()
-    .normalizeEmail()
-    .withMessage('Email invalide'),
-  body('password')
-    .isLength({ min: 6 })
-    .withMessage('Le mot de passe doit contenir au moins 6 caractères'),
-  body('userType')
-    .isIn(['entrepreneur', 'student', 'investor'])
-    .withMessage('Type d\'utilisateur invalide'),
+  nameRule("firstName", "Le prénom"),
+  nameRule("lastName", "Le nom"),
+  emailRule(),
+  passwordRule("password"),
+  body("userType")
+    .isIn(["entrepreneur", "student", "investor"])
+    .withMessage("Type d'utilisateur invalide"),
 ];
 
-// Login validation
 const loginValidation = [
-  body('email')
-    .isEmail()
-    .normalizeEmail()
-    .withMessage('Email invalide'),
-  body('password')
-    .notEmpty()
-    .withMessage('Mot de passe requis'),
+  emailRule(),
+  body("password").isString().notEmpty().withMessage("Mot de passe requis"),
 ];
 
-// Profile update validation
 const profileUpdateValidation = [
-  body('firstName')
+  nameRule("firstName", "Le prénom", true),
+  nameRule("lastName", "Le nom", true),
+  body("avatar")
     .optional()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Le prénom doit contenir entre 2 et 50 caractères'),
-  body('lastName')
-    .optional()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Le nom doit contenir entre 2 et 50 caractères'),
-  body('avatar')
-    .optional()
-    .isURL()
-    .withMessage('URL d\'avatar invalide'),
+    .isURL({ protocols: ["https"], require_protocol: true })
+    .withMessage("L'avatar doit être une URL https valide"),
 ];
 
-// Change password validation
 const changePasswordValidation = [
-  body('currentPassword')
-    .notEmpty()
-    .withMessage('Mot de passe actuel requis'),
-  body('newPassword')
-    .isLength({ min: 6 })
-    .withMessage('Le nouveau mot de passe doit contenir au moins 6 caractères'),
+  body("currentPassword").isString().notEmpty().withMessage("Mot de passe actuel requis"),
+  passwordRule("newPassword"),
 ];
 
-// Routes
-router.post('/register', validate(registerValidation), register);
-router.post('/login', validate(loginValidation), login);
-router.get('/me', authenticate, getCurrentUser);
-router.put('/profile', authenticate, validate(profileUpdateValidation), updateProfile);
-router.put('/change-password', authenticate, validate(changePasswordValidation), changePassword);
+router.post("/register", validate(registerValidation), register);
+router.post("/login", validate(loginValidation), login);
+router.get("/me", authenticate, getCurrentUser);
+router.put("/profile", authenticate, validate(profileUpdateValidation), updateProfile);
+router.put("/change-password", authenticate, validate(changePasswordValidation), changePassword);
 
 export default router;

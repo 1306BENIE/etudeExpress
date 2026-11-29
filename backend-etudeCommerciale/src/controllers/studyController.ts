@@ -1,94 +1,26 @@
 import { Response, NextFunction } from "express";
-import Study, { IStudy } from "../models/Study";
-import User from "../models/User";
+import Study from "../models/Study";
 import { AuthRequest } from "../middleware/auth";
 import { createError } from "../middleware/errorHandler";
-import { aiService } from "../services/aiService";
 
-export const generateStudy = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+const MAX_PAGE_SIZE = 50;
 
-    // Check subscription limits
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      throw createError("Utilisateur introuvable", 404);
-    }
-
-    if (
-      user.subscription.studiesLimit !== -1 &&
-      user.subscription.studiesUsed >= user.subscription.studiesLimit
-    ) {
-      throw createError("Limite d'études atteinte pour votre plan", 403);
-    }
-
-    const studyRequest = req.body;
-
-    // Create study with generating status
-    const study = new Study({
-      userId: req.user._id,
-      request: studyRequest,
-      status: "generating",
-      marketData: {
-        marketSize: 0,
-        growthRate: 0,
-        competitors: [],
-        trends: [],
-        opportunities: [],
-        threats: [],
-      },
-      financialProjections: [],
-      recommendations: [],
-      riskAnalysis: [],
-      executiveSummary: "",
-    });
-
-    await study.save();
-
-    // Generate study data asynchronously
-    generateStudyData(study._id?.toString() || "", studyRequest);
-
-    // Update user's studies count
-    user.subscription.studiesUsed += 1;
-    await user.save();
-
-    res.status(201).json({
-      success: true,
-      message: "Génération de l'étude en cours",
-      data: study,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const generateStudyData = async (studyId: string, request: any) => {
-  try {
-    const startTime = Date.now();
-
-    // Generate study data using AI service
-    const studyData = await aiService.generateMarketStudy(request);
-
-    const generationTime = Math.round((Date.now() - startTime) / 1000);
-
-    // Update study with generated data
-    await Study.findByIdAndUpdate(studyId, {
-      ...studyData,
-      status: "completed",
-      generationTime,
-    });
-  } catch (error) {
-    console.error("Error generating study:", error);
-    await Study.findByIdAndUpdate(studyId, {
-      status: "failed",
-    });
-  }
+/**
+ * Génération d'étude de marché par IA : désactivée.
+ *
+ * L'ancienne implémentation ne reprenait que deux chiffres de la réponse du modèle et
+ * complétait l'étude (concurrents, tendances, projections, recommandations…) avec des
+ * données fabriquées à partir de modèles codés en dur. Elle sera reconstruite en phase 5
+ * avec des réponses structurées et vérifiables. D'ici là, on refuse explicitement plutôt
+ * que de présenter des données fictives comme une analyse.
+ */
+export const generateStudy = (_req: AuthRequest, _res: Response, next: NextFunction): void => {
+  next(
+    createError(
+      "La génération d'études par IA est temporairement indisponible. Elle sera de retour prochainement.",
+      503
+    )
+  );
 };
 
 export const getUserStudies = async (
@@ -97,31 +29,27 @@ export const getUserStudies = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
-    const skip = (page - 1) * limit;
+    const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
+    const limit = Math.min(
+      MAX_PAGE_SIZE,
+      Math.max(1, Number.parseInt(String(req.query.limit ?? "10"), 10) || 10)
+    );
 
-    const studies = await Study.find({ userId: req.user._id })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
-
-    const total = await Study.countDocuments({ userId: req.user._id });
+    const [studies, total] = await Promise.all([
+      Study.find({ userId: req.user._id })
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Study.countDocuments({ userId: req.user._id }),
+    ]);
 
     res.json({
       success: true,
       data: {
         studies,
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit),
-        },
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
       },
     });
   } catch (error) {
@@ -135,23 +63,12 @@ export const getStudy = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    const study = await Study.findOne({
-      _id: req.params.id,
-      userId: req.user._id,
-    });
+    const study = await Study.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!study) throw createError("Étude introuvable", 404);
 
-    if (!study) {
-      throw createError("Étude introuvable", 404);
-    }
-
-    res.json({
-      success: true,
-      data: study,
-    });
+    res.json({ success: true, data: { study } });
   } catch (error) {
     next(error);
   }
@@ -163,28 +80,16 @@ export const deleteStudy = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
 
-    const study = await Study.findOneAndDelete({
-      _id: req.params.id,
-      userId: req.user._id,
-    });
+    const study = await Study.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
+    if (!study) throw createError("Étude introuvable", 404);
 
-    if (!study) {
-      throw createError("Étude introuvable", 404);
-    }
+    // Le compteur d'utilisation n'est volontairement PAS décrémenté : une génération
+    // consommée reste consommée. Le décrémenter permettait de contourner le quota
+    // (générer, supprimer, recommencer) et de consommer l'API IA sans limite.
 
-    // Decrease user's studies count
-    await User.findByIdAndUpdate(req.user._id, {
-      $inc: { "subscription.studiesUsed": -1 },
-    });
-
-    res.json({
-      success: true,
-      message: "Étude supprimée avec succès",
-    });
+    res.json({ success: true, message: "Étude supprimée avec succès" });
   } catch (error) {
     next(error);
   }
@@ -196,36 +101,24 @@ export const getStudyStats = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    if (!req.user) {
-      throw createError("Utilisateur non authentifié", 401);
-    }
+    if (!req.user) throw createError("Authentification requise", 401);
+    const userId = req.user._id;
 
-    const totalStudies = await Study.countDocuments({ userId: req.user._id });
-    const completedStudies = await Study.countDocuments({
-      userId: req.user._id,
-      status: "completed",
-    });
-    const generatingStudies = await Study.countDocuments({
-      userId: req.user._id,
-      status: "generating",
-    });
-
-    // Get sector distribution
-    const sectorStats = await Study.aggregate([
-      { $match: { userId: req.user._id, status: "completed" } },
-      { $group: { _id: "$request.sector", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 },
+    const [totalStudies, completedStudies, generatingStudies, sectorStats] = await Promise.all([
+      Study.countDocuments({ userId }),
+      Study.countDocuments({ userId, status: "completed" }),
+      Study.countDocuments({ userId, status: "generating" }),
+      Study.aggregate([
+        { $match: { userId, status: "completed" } },
+        { $group: { _id: "$request.sector", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 5 },
+      ]),
     ]);
 
     res.json({
       success: true,
-      data: {
-        totalStudies,
-        completedStudies,
-        generatingStudies,
-        sectorStats,
-      },
+      data: { totalStudies, completedStudies, generatingStudies, sectorStats },
     });
   } catch (error) {
     next(error);

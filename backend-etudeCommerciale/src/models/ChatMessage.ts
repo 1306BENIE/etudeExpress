@@ -1,14 +1,14 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IChatMessage extends Document {
-  userId?: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
   sessionId: string;
   type: 'user' | 'bot';
   content: string;
   studyId?: mongoose.Types.ObjectId;
   metadata?: {
     intent?: string;
-    confidence?: number;
+    aiModel?: string;
     responseTime?: number;
   };
   createdAt: Date;
@@ -18,6 +18,7 @@ const chatMessageSchema = new Schema<IChatMessage>({
   userId: {
     type: Schema.Types.ObjectId,
     ref: 'User',
+    required: true,
   },
   sessionId: {
     type: String,
@@ -40,11 +41,7 @@ const chatMessageSchema = new Schema<IChatMessage>({
   },
   metadata: {
     intent: String,
-    confidence: {
-      type: Number,
-      min: 0,
-      max: 1,
-    },
+    aiModel: String,
     responseTime: {
       type: Number,
       min: 0,
@@ -56,7 +53,7 @@ const chatMessageSchema = new Schema<IChatMessage>({
 
 // Indexes
 chatMessageSchema.index({ userId: 1, createdAt: -1 });
-chatMessageSchema.index({ sessionId: 1, createdAt: 1 });
+chatMessageSchema.index({ userId: 1, sessionId: 1, createdAt: 1 });
 chatMessageSchema.index({ studyId: 1 });
 
 export default mongoose.model<IChatMessage>('ChatMessage', chatMessageSchema);

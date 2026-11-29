@@ -40,12 +40,14 @@ const userSchema = new Schema<IUser>({
     unique: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Email invalide'],
+    maxlength: [254, 'Email trop long'],
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Email invalide'],
   },
   password: {
     type: String,
     required: [true, 'Le mot de passe est requis'],
-    minlength: [6, 'Le mot de passe doit contenir au moins 6 caractères'],
+    minlength: [8, 'Le mot de passe doit contenir au moins 8 caractères'],
+    select: false,
   },
   userType: {
     type: String,
@@ -83,6 +85,16 @@ const userSchema = new Schema<IUser>({
   },
 }, {
   timestamps: true,
+  toJSON: {
+    virtuals: true,
+    versionKey: false,
+    transform: (_doc, ret: Record<string, unknown>) => {
+      ret.id = String(ret._id);
+      delete ret._id;
+      delete ret.password;
+      return ret;
+    },
+  },
 });
 
 // Hash password before saving
