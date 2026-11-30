@@ -1,0 +1,36 @@
+# Blueprint Render pour l'API EtudeExpress.
+# Render > New > Blueprint > sélectionner ce dépôt : le service est créé à partir de ce fichier.
+# Les variables marquées `sync: false` sont des secrets à saisir dans le tableau de bord Render
+# (jamais dans ce fichier).
+services:
+  - type: web
+    name: etudeexpress-api
+    runtime: node
+    rootDir: backend-etudeCommerciale
+    plan: starter
+    region: frankfurt
+    # --include=dev : TypeScript (devDependency) est nécessaire pour compiler.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: OPENAI_CHAT_MODEL
+        value: gpt-4o-mini
+      # ── Secrets / valeurs propres à l'environnement ──
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

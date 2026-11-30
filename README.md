@@ -1,147 +1,100 @@
-# 🚀 Entrepreneur Assistant CI - Plateforme de Business Plan IA
+# EtudeExpress — Entrepreneur Assistant CI
 
-Une plateforme web intelligente et évolutive qui modernise le processus d'étude commerciale en Côte d'Ivoire. Elle offre aux entrepreneurs un outil interactif permettant de créer, structurer et exporter leur business plan de manière professionnelle.
+Plateforme web qui numérise l'**étude commerciale selon le livret de la CCI de Côte d'Ivoire**
+(« Mon Étude Commerciale / Mon Business Plan ») : saisie guidée, calculs financiers
+automatiques en FCFA, puis export et accompagnement par IA.
 
-## ✨ Fonctionnalités
+- Production : <https://etude-express.vercel.app>
+- Référentiels métier (cahier des charges, livret CCI page par page, wireframes) : [`docs/`](docs/README.md)
+- Déploiement : [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md)
 
-- 📋 **Formulaires dynamiques** - 12 pages basées sur le support officiel
-- 🤖 **Assistant IA contextualisé** - Guide intelligent pour chaque étape
-- 📊 **Tableaux financiers interactifs** - Visualisations et projections
-- 📄 **Export PDF professionnel** - Business plan structuré et présentable
-- 👥 **Mode collaboratif** - Inviter mentor, investisseur, incubateur
-- 🏢 **Module Admin avancé** - Supervision et gestion des utilisateurs
-- 📱 **Interface responsive** - Mobile, tablette, ordinateur
-- 🔒 **Sécurisé** - Authentification JWT et gestion des rôles
+## État actuel (phase 0 terminée)
 
-## 🛠️ Technologies
+Ce README décrit **ce qui fonctionne réellement**. Les fonctions non encore disponibles sont
+affichées comme telles dans l'interface : aucune n'est simulée.
 
-### Backend
+| Fonction | État |
+|---|---|
+| Formulaire business plan en 8 étapes (idée → compte de résultat) | ✅ disponible |
+| Calculs automatiques (coûts, besoin de financement, remboursement, résultat) | ⚠️ partiels, mise en conformité avec le livret en phase 1 |
+| Brouillon sauvegardé automatiquement sur l'appareil | ✅ disponible |
+| Inscription / connexion (JWT) | ✅ disponible (nécessite l'API déployée) |
+| Formulaire de contact (messages enregistrés en base) | ✅ disponible |
+| Sauvegarde du business plan sur le serveur | 🔜 phase 1 |
+| Mot de passe oublié, rôles, espace utilisateur | 🔜 phase 2 |
+| Export PDF / Excel du business plan | 🔜 phase 3 |
+| Back-office (utilisateurs, études, contenus, statistiques) | 🔜 phase 4 |
+| Assistant IA contextuel | 🔜 phase 5 (le chat API existe, réservé aux comptes) |
+| Offres payantes (FCFA, Mobile Money) | 🔜 phase 6 |
 
-- **Node.js** + **Express.js** - API REST sécurisée
-- **TypeScript** - Typage statique
-- **MongoDB** + **Mongoose** - Base de données flexible
-- **OpenAI API** - Intelligence artificielle
-- **JWT** - Authentification et RBAC
-- **PDF-lib** - Génération de documents
+## Structure
 
-### Frontend
-
-- **React 18** + **TypeScript** - Interface moderne
-- **Vite** - Build tool rapide
-- **Tailwind CSS** - Framework CSS responsive
-- **Framer Motion** - Animations fluides
-- **React Hook Form** - Gestion des formulaires
-- **Chart.js/Recharts** - Visualisations
-
-## 🎯 Public Cible
-
-- **Entrepreneurs** débutants et confirmés
-- **Étudiants** en entrepreneuriat
-- **Incubateurs** et investisseurs
-- **Institutions** d'accompagnement (CCI, ONG, Ministères)
-
-## 🚀 Installation
-
-### Prérequis
-
-- Node.js 18+
-- MongoDB
-- Clé API OpenAI
-
-### 1. Cloner le projet
-
-```bash
-git clone <repository-url>
-cd project-bolt-sb1-y4grvz5e/project
+```
+.
+├── backend-etudeCommerciale/   API Node.js / Express / MongoDB (TypeScript)
+│   ├── src/app.ts              Application Express (testable)
+│   ├── src/server.ts           Démarrage + arrêt propre
+│   ├── src/config/             Configuration validée au démarrage (zod), base de données
+│   ├── src/{routes,controllers,models,middleware,services}/
+│   └── tests/                  Tests d'intégration (Jest + Supertest + MongoDB en mémoire)
+├── frontend-etudeCommerciale/  Application React / Vite / Tailwind (TypeScript)
+│   ├── src/config/api.ts       Client HTTP unique + contrat { success, message?, data }
+│   ├── src/components/BusinessPlan/   Formulaire CCI (étapes, calculs, brouillon)
+│   └── vercel.json             Routage SPA + en-têtes de sécurité
+├── docs/                       Cahier des charges, livret CCI, wireframes, déploiement
+├── render.yaml                 Blueprint de déploiement de l'API (Render)
+└── .github/workflows/ci.yml    Intégration continue (lint, types, tests, build, audit)
 ```
 
-### 2. Configuration Backend
+## Démarrage en local
+
+Prérequis : Node.js 20+, une base MongoDB (locale ou Atlas).
 
 ```bash
-cd backend-etudeExpress
+# API
+cd backend-etudeCommerciale
+cp .env.example .env        # puis renseigner MONGODB_URI et JWT_SECRET (32 caractères min.)
 npm install
-cp .env.example .env
-# Configurer les variables d'environnement
-```
+npm run dev                 # http://localhost:5000  (santé : /health)
 
-### 3. Configuration Frontend
-
-```bash
-cd ../frontend-etudeExpress
+# Frontend (autre terminal)
+cd frontend-etudeCommerciale
 npm install
+npm run dev                 # http://localhost:3000  (/api est redirigé vers l'API locale)
 ```
 
-## 🏃‍♂️ Démarrage
+Sous Windows : `powershell -ExecutionPolicy Bypass -File start-dev.ps1` lance les deux.
+
+## Qualité
+
+Chaque application expose les mêmes commandes, exécutées par la CI sur chaque pull request :
 
 ```bash
-# Script automatique
-powershell -ExecutionPolicy Bypass -File start-dev.ps1
-
-# Ou manuellement
-cd backend-etudeExpress && npm run dev
-cd frontend-etudeExpress && npm run dev
+npm run lint        # ESLint
+npm run typecheck   # TypeScript strict
+npm test            # Tests
+npm run build       # Build de production
 ```
 
-## 🌐 URLs
+Règles d'équipe :
+- `main` est toujours déployable ; une branche par sujet, fusion par pull request relue ;
+- messages de commit conventionnels (`feat:`, `fix:`, `chore:`…) ;
+- **aucune donnée fictive ni succès simulé** : une fonction non prête est affichée comme telle ;
+- aucun secret dans le dépôt (`.env` ignorés, `.env.example` documentés).
 
-- **Frontend**: http://localhost:3000
-- **Backend**: http://localhost:5000
-- **Admin**: http://localhost:3000/admin
+## API
 
-## 📚 API Endpoints
+Toutes les réponses suivent le format `{ success, message?, data }`.
 
-### Authentification
+| Méthode | Route | Accès |
+|---|---|---|
+| POST | `/api/auth/register` · `/api/auth/login` | public (limite de débit dédiée) |
+| GET · PUT | `/api/auth/me` · `/api/auth/profile` · `/api/auth/change-password` | authentifié |
+| POST | `/api/contact` | public (anti-spam par IP) |
+| POST · GET · DELETE | `/api/chat/message` · `/api/chat/history` | authentifié |
+| GET · DELETE | `/api/studies` · `/api/studies/:id` | authentifié, propriétaire uniquement |
+| GET · POST | `/api/users/stats` · `/api/users/avatar` | authentifié |
 
-- `POST /api/auth/register` - Inscription
-- `POST /api/auth/login` - Connexion
-- `GET /api/auth/me` - Profil utilisateur
+## Licence
 
-### Business Plan
-
-- `POST /api/business-plans` - Créer un business plan
-- `GET /api/business-plans` - Lister les projets
-- `GET /api/business-plans/:id` - Détails d'un projet
-- `PUT /api/business-plans/:id` - Modifier un projet
-- `DELETE /api/business-plans/:id` - Supprimer un projet
-
-### Export
-
-- `POST /api/export/pdf/:id` - Générer PDF
-- `POST /api/export/word/:id` - Générer Word
-
-### Administration
-
-- `GET /api/admin/users` - Gestion utilisateurs
-- `GET /api/admin/statistics` - Statistiques
-- `GET /api/admin/projects` - Supervision projets
-
-## 🎯 Structure du Projet
-
-```
-project/
-├── backend-etudeExpress/     # API Backend
-│   ├── src/
-│   │   ├── controllers/      # Contrôleurs API
-│   │   ├── models/          # Modèles MongoDB
-│   │   ├── routes/          # Routes API
-│   │   ├── services/        # Services métier
-│   │   └── middleware/      # Middleware Express
-│   └── package.json
-├── frontend-etudeExpress/    # Interface React
-│   ├── src/
-│   │   ├── components/      # Composants React
-│   │   ├── pages/           # Pages de l'application
-│   │   ├── contexts/        # Contextes React
-│   │   ├── services/        # Services API
-│   │   └── types/           # Types TypeScript
-│   └── package.json
-└── README.md
-```
-
-## 📄 Licence
-
-Ce projet est sous licence MIT.
-
----
-
-**Développé avec ❤️ pour l'écosystème entrepreneurial ivoirien**
+MIT

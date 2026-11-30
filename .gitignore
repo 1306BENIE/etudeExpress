@@ -31,3 +31,6 @@ dist-ssr
 # Tests et outillage
 coverage
 *.tsbuildinfo
+
+# Fichiers temporaires de Vite (build interrompu)
+vite.config.ts.timestamp-*
