@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import Button from "../components/UI/Button";
+import { apiClient, getErrorMessage } from "../config/api";
 
 interface ContactFormData {
   firstName: string;
@@ -35,17 +36,16 @@ const ContactPage: React.FC = () => {
     formState: { errors },
   } = useForm<ContactFormData>();
 
-  const onSubmit = async () => {
+  const onSubmit = async (data: ContactFormData) => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await apiClient.post("/contact", data);
       toast.success(
-        "Message envoyé avec succès ! Nous vous répondrons sous 24h."
+        "Votre message a bien été enregistré. Notre équipe vous répondra par email."
       );
       reset();
     } catch (error) {
-      toast.error("Erreur lors de l'envoi du message");
+      toast.error(getErrorMessage(error, "Erreur lors de l'envoi du message"));
     } finally {
       setIsLoading(false);
     }
@@ -117,6 +117,8 @@ const ContactPage: React.FC = () => {
                       <input
                         {...register("firstName", {
                           required: "Le prénom est requis",
+                          minLength: { value: 2, message: "Au moins 2 caractères" },
+                          maxLength: { value: 50, message: "50 caractères maximum" },
                         })}
                         type="text"
                         className="input-field pl-10 transition-all duration-300 group-hover:shadow-md focus:shadow-lg focus:border-gray-500 focus:ring-1 focus:ring-[#751F20]/50 focus:outline-none"
@@ -148,6 +150,8 @@ const ContactPage: React.FC = () => {
                       <input
                         {...register("lastName", {
                           required: "Le nom est requis",
+                          minLength: { value: 2, message: "Au moins 2 caractères" },
+                          maxLength: { value: 50, message: "50 caractères maximum" },
                         })}
                         type="text"
                         className="input-field pl-10 transition-all duration-300 group-hover:shadow-md focus:shadow-lg focus:border-[#751F20] focus:ring-2 focus:ring-[#751F20]/20 focus:outline-none"
@@ -214,7 +218,9 @@ const ContactPage: React.FC = () => {
                     </label>
                     <div className="relative group">
                       <input
-                        {...register("company")}
+                        {...register("company", {
+                          maxLength: { value: 100, message: "100 caractères maximum" },
+                        })}
                         type="text"
                         className="input-field pl-10 transition-all duration-300 group-hover:shadow-md focus:shadow-lg focus:border-[#751F20] focus:ring-2 focus:ring-[#751F20]/20 focus:outline-none"
                         placeholder="Nom de votre entreprise"
@@ -289,6 +295,8 @@ const ContactPage: React.FC = () => {
                     <textarea
                       {...register("message", {
                         required: "Le message est requis",
+                        minLength: { value: 10, message: "Au moins 10 caractères" },
+                        maxLength: { value: 5000, message: "5000 caractères maximum" },
                       })}
                       rows={4}
                       className="input-field resize-none pl-10 pt-3 transition-all duration-300 group-hover:shadow-md focus:shadow-lg focus:border-gray-500 focus:ring-1 focus:ring-[#751F20]/50 focus:outline-none"

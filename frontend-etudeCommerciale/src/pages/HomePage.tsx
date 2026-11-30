@@ -8,7 +8,6 @@ import {
   TrendingUp,
   Shield,
   ArrowRight,
-  Star,
   Globe,
 } from "lucide-react";
 import Button from "../components/UI/Button";
@@ -20,31 +19,31 @@ const HomePage: React.FC = () => {
       icon: <FileText className="w-8 h-8" />,
       title: "Business Plan Structuré",
       description:
-        "Créez votre business plan professionnel en suivant les 12 étapes du support officiel de la CCI.",
+        "Construisez votre business plan en 8 étapes guidées, inspirées du livret d'étude commerciale de la CCI-CI.",
     },
     {
       icon: <Users className="w-8 h-8" />,
-      title: "Accompagnement Expert",
+      title: "Conseils à chaque étape",
       description:
-        "Bénéficiez de conseils d'experts et d'un accompagnement personnalisé pour votre projet.",
+        "Des conseils pratiques intégrés à chaque étape pour vous aider à compléter votre étude.",
     },
     {
       icon: <TrendingUp className="w-8 h-8" />,
       title: "Analyses Financières",
       description:
-        "Générez des projections financières précises et des tableaux de bord professionnels.",
+        "Coûts de démarrage, besoin de financement, remboursement et compte de résultat sur 12 mois calculés automatiquement.",
     },
     {
       icon: <Building2 className="w-8 h-8" />,
-      title: "Conforme CCI",
+      title: "Modèle CCI-CI",
       description:
-        "Respectez les standards et exigences de la Chambre de Commerce de Côte d'Ivoire.",
+        "Suivez la structure du livret d'étude commerciale de la Chambre de Commerce et d'Industrie de Côte d'Ivoire.",
     },
     {
       icon: <Shield className="w-8 h-8" />,
-      title: "Sécurisé & Fiable",
+      title: "Brouillon sauvegardé",
       description:
-        "Vos données sont protégées et vos projets sauvegardés en toute sécurité.",
+        "Votre saisie est enregistrée automatiquement sur votre appareil, même si la connexion coupe.",
     },
     {
       icon: <Globe className="w-8 h-8" />,
@@ -54,38 +53,12 @@ const HomePage: React.FC = () => {
     },
   ];
 
-  const testimonials = [
-    {
-      name: "Aminata Koné",
-      role: "Entrepreneure - Restaurant Traditionnel",
-      content:
-        "Entrepreneur Assistant CI m'a permis de structurer mon business plan en une semaine. L'accompagnement est exceptionnel !",
-      avatar: IMAGES.testimonials.avatar1,
-      rating: 5,
-    },
-    {
-      name: "Jean-Baptiste Ouattara",
-      role: "Étudiant - Projet Tech",
-      content:
-        "Un outil indispensable pour mes projets d'entrepreneuriat. Interface claire et résultats professionnels.",
-      avatar: IMAGES.testimonials.avatar2,
-      rating: 5,
-    },
-    {
-      name: "Marie Diabaté",
-      role: "Consultante - Cabinet d'Accompagnement",
-      content:
-        "Je recommande cet outil à tous mes clients. Il respecte parfaitement les standards de la CCI.",
-      avatar: IMAGES.testimonials.avatar3,
-      rating: 5,
-    },
-  ];
-
+  // Uniquement des faits vérifiables sur le produit (aucun chiffre d'usage inventé).
   const stats = [
-    { number: "500+", label: "Business Plans créés" },
-    { number: "98%", label: "Taux de satisfaction" },
-    { number: "50+", label: "Experts partenaires" },
-    { number: "24h", label: "Support disponible" },
+    { number: "8", label: "étapes guidées, inspirées du livret CCI" },
+    { number: "12", label: "mois de prévisions financières" },
+    { number: "FCFA", label: "tous les montants en francs CFA" },
+    { number: "Auto", label: "brouillon sauvegardé sur votre appareil" },
   ];
 
   return (
@@ -274,111 +247,6 @@ const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Section Témoignages */}
-      <section className="py-20 bg-gradient-to-br from-[#FBE3DA] via-white to-[#FBE3DA] relative overflow-hidden">
-        {/* Background decorative elements */}
-        <div className="absolute inset-0">
-          <div className="absolute top-20 right-20 w-64 h-64 bg-[#751F20]/5 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-20 left-20 w-48 h-48 bg-[#8B2635]/5 rounded-full blur-3xl"></div>
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-r from-[#751F20]/3 to-[#8B2635]/3 rounded-full blur-3xl"></div>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/* Titre avec style particulier */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-            viewport={{ once: true }}
-            className="text-center mb-20"
-          >
-            <div className="relative inline-block">
-              <h2 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-[#751F20] via-[#8B2635] to-[#751F20] bg-clip-text text-transparent mb-6 leading-tight">
-                Ce que disent nos
-                <br />
-                <span className="text-3xl lg:text-4xl">entrepreneurs</span>
-              </h2>
-              <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-32 h-1 bg-gradient-to-r from-[#751F20] to-[#8B2635] rounded-full"></div>
-            </div>
-          </motion.div>
-
-          {/* Conteneur principal des témoignages */}
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            viewport={{ once: true }}
-            className="relative"
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {testimonials.map((testimonial, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.6, delay: 0.4 + index * 0.15 }}
-                  viewport={{ once: true }}
-                  className="group relative"
-                >
-                  {/* Carte de témoignage */}
-                  <div className="relative bg-white rounded-3xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden h-full flex flex-col">
-                    {/* Gradient top border */}
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#751F20] via-[#8B2635] to-[#751F20]"></div>
-
-                    {/* Quote icon */}
-                    <div className="absolute top-6 right-6 w-12 h-12 bg-gradient-to-br from-[#751F20]/10 to-[#8B2635]/10 rounded-full flex items-center justify-center">
-                      <div className="text-2xl text-[#751F20] font-serif">
-                        "
-                      </div>
-                    </div>
-
-                    {/* Étoiles */}
-                    <div className="flex items-center mb-6">
-                      {[...Array(testimonial.rating)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className="w-5 h-5 text-[#751F20] fill-current mr-1"
-                        />
-                      ))}
-                    </div>
-
-                    {/* Contenu du témoignage */}
-                    <blockquote className="text-gray-700 mb-8 text-lg leading-relaxed font-medium italic flex-grow">
-                      "{testimonial.content}"
-                    </blockquote>
-
-                    {/* Profil de l'utilisateur */}
-                    <div className="flex items-center mt-auto">
-                      <div className="relative">
-                        <img
-                          src={testimonial.avatar}
-                          alt={testimonial.name}
-                          className="w-16 h-16 rounded-full border-4 border-white shadow-lg"
-                        />
-                      </div>
-                      <div className="ml-4">
-                        <div className="font-bold text-gray-900 text-lg">
-                          {testimonial.name}
-                        </div>
-                        <div className="text-[#751F20] font-medium text-sm">
-                          {testimonial.role}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Effet de brillance au survol */}
-                    <div className="absolute inset-0 rounded-3xl bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-700 transform -skew-x-12 -translate-x-full group-hover:translate-x-full pointer-events-none"></div>
-                  </div>
-
-                  {/* Ombre décorative */}
-                  <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-[#751F20]/5 to-[#8B2635]/5 transform translate-x-2 translate-y-2 -z-10 group-hover:translate-x-1 group-hover:translate-y-1 transition-transform duration-300"></div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
       {/* Section CTA */}
       <section className="py-20 bg-gradient-to-br from-[#751F20] via-[#8B2635] to-[#751F20] relative overflow-hidden">
         {/* Background decorative elements */}
@@ -414,8 +282,8 @@ const HomePage: React.FC = () => {
               viewport={{ once: true }}
               className="text-xl text-white/90 max-w-3xl mx-auto leading-relaxed font-medium"
             >
-              Rejoignez des centaines d'entrepreneurs qui ont déjà réussi avec
-              Entrepreneur Assistant CI
+              Structurez votre projet étape par étape et chiffrez-le en FCFA,
+              dès aujourd'hui.
             </motion.p>
 
             {/* Conteneur principal des boutons */}

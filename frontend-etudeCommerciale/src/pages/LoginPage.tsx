@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Eye, EyeOff, TrendingUp, Mail, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
+import { getErrorMessage } from "../config/api";
 import Button from "../components/UI/Button";
 
 interface LoginFormData {
@@ -34,7 +35,7 @@ const LoginPage: React.FC = () => {
       toast.success("Connexion réussie !");
       navigate(from, { replace: true });
     } catch (error) {
-      toast.error("Email ou mot de passe incorrect");
+      toast.error(getErrorMessage(error, "Email ou mot de passe incorrect"));
     } finally {
       setIsLoading(false);
     }
@@ -113,11 +114,6 @@ const LoginPage: React.FC = () => {
                 <input
                   {...register("password", {
                     required: "Le mot de passe est requis",
-                    minLength: {
-                      value: 6,
-                      message:
-                        "Le mot de passe doit contenir au moins 6 caractères",
-                    },
                   })}
                   type={showPassword ? "text" : "password"}
                   className="input-field pl-10 pr-10 focus:outline-none focus:border-gray-400 focus:ring-0"
@@ -143,21 +139,15 @@ const LoginPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  className="rounded border-gray-300 text-[#751F20] focus:ring-[#751F20] flex-shrink-0"
-                />
-                <span className="ml-2 text-sm text-gray-600">
-                  Se souvenir de moi
-                </span>
-              </label>
-              <Link
-                to="/forgot-password"
-                className="text-sm text-[#751F20] hover:text-[#8B2635] text-left sm:text-right"
-              >
-                Mot de passe oublié ?
-              </Link>
+              <p className="text-sm text-gray-600">
+                Mot de passe oublié ?{" "}
+                <Link
+                  to="/contact"
+                  className="text-[#751F20] hover:text-[#8B2635] font-medium"
+                >
+                  Contactez-nous
+                </Link>
+              </p>
             </div>
 
             <Button
@@ -204,8 +194,8 @@ const LoginPage: React.FC = () => {
               Rejoignez la révolution des études de marché en Afrique
             </h3>
             <p className="text-xl text-white/90">
-              Des milliers d'entrepreneurs nous font confiance pour leurs
-              analyses commerciales
+              Structurez votre étude commerciale étape par étape, selon le
+              modèle de la CCI-CI
             </p>
           </motion.div>
         </div>

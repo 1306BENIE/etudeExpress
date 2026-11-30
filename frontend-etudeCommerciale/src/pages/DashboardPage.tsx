@@ -103,21 +103,21 @@ const DashboardPage: React.FC = () => {
         >
           <h2 className="text-xl font-semibold text-gray-900 mb-4">Actions rapides</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Link to="/generate-study">
+            <Link to="/business-plan">
               <Button className="w-full justify-start" size="lg">
                 <Plus className="w-5 h-5 mr-2" />
-                Nouvelle étude
+                Mon business plan
               </Button>
             </Link>
-            <Link to="/chatbot">
-              <Button variant="outline" className="w-full justify-start" size="lg">
-                <MessageSquare className="w-5 h-5 mr-2" />
-                Assistant IA
-              </Button>
-            </Link>
-            <Button variant="outline" className="w-full justify-start" size="lg">
-              <BarChart3 className="w-5 h-5 mr-2" />
-              Analyses sectorielles
+            <Button
+              variant="outline"
+              className="w-full justify-start cursor-not-allowed"
+              size="lg"
+              disabled
+              title="Disponible prochainement"
+            >
+              <MessageSquare className="w-5 h-5 mr-2" />
+              Assistant IA (bientôt)
             </Button>
           </div>
         </motion.div>
@@ -131,11 +131,6 @@ const DashboardPage: React.FC = () => {
         >
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-gray-900">Études récentes</h2>
-            <Link to="/studies">
-              <Button variant="ghost" size="sm">
-                Voir tout
-              </Button>
-            </Link>
           </div>
 
           {studies.length === 0 ? (
@@ -145,12 +140,12 @@ const DashboardPage: React.FC = () => {
                 Aucune étude pour le moment
               </h3>
               <p className="text-gray-600 mb-6">
-                Commencez par créer votre première étude de marché
+                Commencez par réaliser votre business plan selon le modèle CCI
               </p>
-              <Link to="/generate-study">
+              <Link to="/business-plan">
                 <Button>
                   <Plus className="w-5 h-5 mr-2" />
-                  Créer une étude
+                  Commencer mon business plan
                 </Button>
               </Link>
             </div>

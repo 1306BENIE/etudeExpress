@@ -32,7 +32,7 @@ const StudyResultsPage: React.FC = () => {
       try {
         const studyData = await getStudy(id);
         setStudy(studyData);
-      } catch (error) {
+      } catch {
         toast.error('Erreur lors du chargement de l\'étude');
       } finally {
         setIsLoading(false);
@@ -47,7 +47,7 @@ const StudyResultsPage: React.FC = () => {
     try {
       await exportStudyToPDF(study);
       toast.success('Rapport PDF téléchargé !');
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors de l\'export PDF');
     }
   };
@@ -57,7 +57,7 @@ const StudyResultsPage: React.FC = () => {
     try {
       await exportStudyToExcel(study);
       toast.success('Rapport Excel téléchargé !');
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors de l\'export Excel');
     }
   };

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
+import { getErrorMessage } from "../config/api";
 import Button from "../components/UI/Button";
 
 interface RegisterFormData {
@@ -71,7 +72,7 @@ const RegisterPage: React.FC = () => {
       toast.success("Compte créé avec succès !");
       navigate("/dashboard");
     } catch (error) {
-      toast.error("Erreur lors de la création du compte");
+      toast.error(getErrorMessage(error, "Erreur lors de la création du compte"));
     } finally {
       setIsLoading(false);
     }
@@ -280,9 +281,9 @@ const RegisterPage: React.FC = () => {
                       {...register("password", {
                         required: "Le mot de passe est requis",
                         minLength: {
-                          value: 6,
+                          value: 8,
                           message:
-                            "Le mot de passe doit contenir au moins 6 caractères",
+                            "Le mot de passe doit contenir au moins 8 caractères",
                         },
                       })}
                       type={showPassword ? "text" : "password"}

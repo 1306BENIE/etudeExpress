@@ -1,38 +1,40 @@
-import axios from 'axios';
-import { ChatMessage } from '../types/study';
+import { apiClient, unwrap, ApiResponse } from "../config/api";
+import { ChatMessage } from "../types/study";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const SESSION_KEY = "chatSessionId";
 
-const api = axios.create({
-  baseURL: API_BASE_URL,
-});
+const getSessionId = (): string | undefined => sessionStorage.getItem(SESSION_KEY) ?? undefined;
 
-// Add auth token to requests
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('authToken');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+const sessionHeaders = (): Record<string, string> => {
+  const id = getSessionId();
+  return id ? { "x-session-id": id } : {};
+};
 
 export const chatService = {
   async sendMessage(message: string, studyId?: string): Promise<ChatMessage> {
-    const response = await api.post('/chat/message', {
-      message,
-      studyId,
-    });
-    return response.data;
+    const data = unwrap(
+      await apiClient.post<ApiResponse<{ sessionId: string; message: ChatMessage }>>(
+        "/chat/message",
+        { message, ...(studyId ? { studyId } : {}) },
+        { headers: sessionHeaders() }
+      )
+    );
+    sessionStorage.setItem(SESSION_KEY, data.sessionId);
+    return data.message;
   },
 
   async getChatHistory(studyId?: string): Promise<ChatMessage[]> {
-    const response = await api.get('/chat/history', {
-      params: { studyId },
-    });
-    return response.data;
+    if (!getSessionId()) return [];
+    return unwrap(
+      await apiClient.get<ApiResponse<{ messages: ChatMessage[] }>>("/chat/history", {
+        params: studyId ? { studyId } : {},
+        headers: sessionHeaders(),
+      })
+    ).messages;
   },
 
   async clearChatHistory(): Promise<void> {
-    await api.delete('/chat/history');
+    await apiClient.delete("/chat/history", { headers: sessionHeaders() });
+    sessionStorage.removeItem(SESSION_KEY);
   },
 };

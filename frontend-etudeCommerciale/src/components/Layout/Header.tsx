@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import {
   Menu,
   X,
-  User,
   LogOut,
-  Settings,
   BarChart3,
   Phone,
   Mail,
@@ -201,22 +199,6 @@ const Header: React.FC = () => {
                       >
                         <BarChart3 className="w-5 h-5" />
                         <span className="font-medium">Tableau de bord</span>
-                      </Link>
-                      <Link
-                        to="/profile"
-                        className="flex items-center space-x-3 px-4 py-3 text-gray-700 hover:bg-[#751F20]/5 hover:text-[#751F20] transition-all duration-200"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        <User className="w-5 h-5" />
-                        <span className="font-medium">Profil</span>
-                      </Link>
-                      <Link
-                        to="/settings"
-                        className="flex items-center space-x-3 px-4 py-3 text-gray-700 hover:bg-[#751F20]/5 hover:text-[#751F20] transition-all duration-200"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        <Settings className="w-5 h-5" />
-                        <span className="font-medium">Paramètres</span>
                       </Link>
                       <hr className="my-2 border-gray-200" />
                       <button

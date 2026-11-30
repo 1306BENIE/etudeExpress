@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Save,
@@ -8,19 +8,21 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle,
+  RotateCcw,
 } from "lucide-react";
 import Button from "../components/UI/Button";
 import Modal from "../components/UI/Modal";
-import LoadingSpinner from "../components/UI/LoadingSpinner";
-import { useAuth } from "../contexts/AuthContext";
 import { toast } from "react-hot-toast";
 
 // Architecture modulaire - Composants Business Plan
-import {
-  BusinessPlanData,
-  MOIS_ANNEE,
-} from "../components/BusinessPlan/types/BusinessPlanTypes";
+import { BusinessPlanData } from "../components/BusinessPlan/types/BusinessPlanTypes";
 import { BusinessPlanCalculations } from "../components/BusinessPlan/shared/CalculationUtils";
+import {
+  createEmptyBusinessPlan,
+  loadDraft,
+  saveDraft,
+  clearDraft,
+} from "../components/BusinessPlan/shared/draftStorage";
 import Page1IdeeForm from "../components/BusinessPlan/forms/Page1IdeeForm";
 import Page2MarcheForm from "../components/BusinessPlan/forms/Page2MarcheForm";
 import Page3RessourcesForm from "../components/BusinessPlan/forms/Page3RessourcesForm";
@@ -36,198 +38,65 @@ import {
   TOTAL_PAGES,
 } from "../components/BusinessPlan/config/PagesConfig";
 
+const AUTOSAVE_DELAY_MS = 800;
+const COMING_SOON = "Disponible prochainement";
+
+const formatTime = (date: Date) =>
+  date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
 const BusinessPlanPage: React.FC = () => {
-  const {} = useAuth();
   const navigate = useNavigate();
-  const {} = useParams<{ id: string }>();
 
-  // États locaux
-  const [currentPage, setCurrentPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [showAssistant, setShowAssistant] = useState(false);
-  const [assistantMessage, setAssistantMessage] = useState("");
-  const [completedPages, setCompletedPages] = useState<number[]>([]);
+  // Brouillon restauré depuis l'appareil (lu une seule fois, au montage).
+  const [initialDraft] = useState(() => loadDraft(TOTAL_PAGES));
 
-  // État du formulaire - Structure CCI optimisée
-  const [formData, setFormData] = useState<BusinessPlanData>({
-    id: "",
-    titre: "",
-    secteur: "",
-    localisation: "",
-    statut: "brouillon",
+  const [currentPage, setCurrentPage] = useState(initialDraft?.currentPage ?? 1);
+  const [formData, setFormData] = useState<BusinessPlanData>(
+    () => initialDraft?.data ?? createEmptyBusinessPlan()
+  );
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(
+    initialDraft ? new Date(initialDraft.savedAt) : null
+  );
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  // Change à chaque « Recommencer » : force le remontage des étapes, qui gardent un état local.
+  const [formKey, setFormKey] = useState(0);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
-    // PAGE 1: L'IDÉE (CCI)
-    idee: {
-      description: "",
-      specificite: "",
-      proprietaires: [
-        {
-          nom: "",
-          fonction: "",
-          experience: "",
-        },
-      ],
-    },
-
-    // PAGE 2: LE MARCHÉ (4P Marketing CCI)
-    marche: {
-      produit: "",
-      prix: "",
-      fournitures: "",
-      promotion: "",
-      clients: 0,
-      place: "",
-      concurrents: "",
-    },
-
-    // PAGE 3: RESSOURCES MATÉRIELLES ET HUMAINES (CCI)
-    ressources: {
-      equipements: "",
-      machines: [
-        {
-          nom: "",
-          prix: 0,
-          description: "",
-        },
-      ],
-      enregistrement: "",
-      employes: {
-        nombre: 0,
-        couts: 0,
-        details: "",
-      },
-    },
-
-    // PAGE 4: LES COÛTS (avant démarrage) - CCI
-    coutsPredemarrage: {
-      constitution: 0,
-      autorisationLicence: 0,
-      formation: 0,
-      informationsProjet: 0,
-      planAffaires: 0,
-      autres: [
-        {
-          description: "",
-          montant: 0,
-        },
-      ],
-      total: 0,
-    },
-
-    // PAGE 5: FINANCEMENT GLOBAL (Pages 7+8 CCI regroupées)
-    financementGlobal: {
-      depensesAvantDemarrage: 0,
-      immobilisations: {
-        terrain: 0,
-        construction: 0,
-        materiel: 0,
-        outillage: 0,
-        vehicules: 0,
-        total: 0,
-      },
-      fondsRoulement3Mois: {
-        salaires: 0,
-        prelevementEntrepreneur: 0,
-        coutsMarketing: 0,
-        matieresPremières: 0,
-        total: 0,
-      },
-      coutTotalProjet: 0,
-      apportPersonnel: 0,
-      besoinFinancement: 0,
-    },
-
-    // PAGE 6: PLAN DE FINANCEMENT (CCI)
-    planFinancement: {
-      apportPersonnel: 0,
-      sourcesExternes: [
-        {
-          source: "",
-          montant: 0,
-        },
-      ],
-      total: 0,
-    },
-
-    // PAGE 7: REMBOURSEMENT & CASHFLOW (Pages 10+11 CCI regroupées)
-    remboursementCashflow: {
-      planRemboursement: {
-        montantEmprunt: 0,
-        dureeAnnees: 0,
-        dureeMois: 0,
-        tauxInteret: 0,
-        tauxMensuel: 0,
-        remboursementMensuel: 0,
-        interetTotal: 0,
-        paiementTotal: 0,
-      },
-      cashflowMensuel: {
-        ventesEstimees: 0,
-        coutVentes: 0,
-        chargesFixes: 0,
-        resultatBrut: 0,
-        resultatNet: 0,
-        cashflowNet: 0,
-      },
-    },
-
-    // PAGE 8: COMPTE DE RÉSULTAT PRÉVISIONNEL (CCI)
-    compteResultat: {
-      mois: MOIS_ANNEE.map((mois) => ({
-        mois,
-        totalVentes: 0,
-        coutVentes: {
-          achatMatieresPremières: 0,
-          autresCouts: 0,
-          mainOeuvre: 0,
-          total: 0,
-        },
-        resultatBrut: 0,
-        chargesFixes: {
-          loyer: 0,
-          electricite: 0,
-          eau: 0,
-          telephone: 0,
-          transport: 0,
-          salaires: 0,
-          autres: 0,
-          total: 0,
-        },
-        resultatNet: 0,
-      })),
-    },
-  });
-
-  // Validation des pages selon nouvelle structure CCI
-  const isPageCompleted = (pageId: number) => {
-    const validation = BusinessPlanCalculations.validatePage(pageId, formData);
-    return validation.isValid;
-  };
-
-  // Mise à jour des pages complétées
-  React.useEffect(() => {
-    const completed = [];
-    for (let i = 1; i <= TOTAL_PAGES; i++) {
-      if (isPageCompleted(i)) {
-        completed.push(i);
-      }
+  useEffect(() => {
+    if (initialDraft) {
+      toast.success(
+        `Brouillon restauré (enregistré à ${formatTime(new Date(initialDraft.savedAt))})`,
+        { id: "brouillon-restaure" }
+      );
     }
-    setCompletedPages(completed);
-  }, [formData]);
+  }, [initialDraft]);
+
+  // Sauvegarde automatique sur l'appareil, après une courte pause de saisie.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const savedAt = saveDraft(formData, currentPage);
+      setStorageAvailable(savedAt !== null);
+      if (savedAt) setLastSavedAt(savedAt);
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [formData, currentPage]);
+
+  const completedPages = useMemo(
+    () =>
+      PAGES_CONFIG.map((page) => page.id).filter(
+        (pageId) => BusinessPlanCalculations.validatePage(pageId, formData).isValid
+      ),
+    [formData]
+  );
+  const isPageCompleted = (pageId: number) => completedPages.includes(pageId);
 
   // Gestionnaire de mise à jour des données
   const handleDataUpdate = useCallback((updates: Partial<BusinessPlanData>) => {
     setFormData((prev) => ({ ...prev, ...updates }));
   }, []);
 
-  // Gestionnaire de validation des pages
-  const handlePageValidation = useCallback(
-    (_pageNumber: number, _isValid: boolean) => {
-      // Validation handling logic can be added here if needed
-    },
-    []
-  );
+  // La progression affichée provient de BusinessPlanCalculations.validatePage.
+  const handlePageValidation = useCallback((_isValid: boolean) => {}, []);
 
   // Navigation entre pages
   const goToPage = (pageNumber: number) => {
@@ -236,67 +105,40 @@ const BusinessPlanPage: React.FC = () => {
     }
   };
 
-  const nextPage = () => {
-    if (currentPage < TOTAL_PAGES) {
-      setCurrentPage(currentPage + 1);
-    }
-  };
+  const nextPage = () => goToPage(currentPage + 1);
+  const prevPage = () => goToPage(currentPage - 1);
 
-  const prevPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1);
-    }
-  };
+  const progress = Math.round((completedPages.length / TOTAL_PAGES) * 100);
 
-  // Calcul de la progression
-  const calculateProgress = () => {
-    return Math.round((completedPages.length / TOTAL_PAGES) * 100);
-  };
-
-  // Sauvegarde automatique
-  const saveBusinessPlan = async () => {
-    setIsSaving(true);
-    try {
-      // TODO: Implémenter la sauvegarde via API
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      toast.success("Business plan sauvegardé avec succès !");
-    } catch (error) {
-      toast.error("Erreur lors de la sauvegarde");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // Assistant IA
-  const askAssistant = async () => {
-    setShowAssistant(true);
-    setAssistantMessage("L'assistant IA analyse votre question...");
-
-    try {
-      // TODO: Implémenter l'appel à l'API IA
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      setAssistantMessage(
-        "Voici une suggestion basée sur votre contexte : [Réponse IA]"
-      );
-    } catch (error) {
-      setAssistantMessage(
-        "Désolé, l'assistant n'est pas disponible pour le moment."
+  // Sauvegarde immédiate (bouton « Sauvegarder »)
+  const saveNow = () => {
+    const savedAt = saveDraft(formData, currentPage);
+    setStorageAvailable(savedAt !== null);
+    if (savedAt) {
+      setLastSavedAt(savedAt);
+      toast.success("Brouillon enregistré sur cet appareil");
+    } else {
+      toast.error(
+        "Impossible d'enregistrer sur cet appareil (stockage plein ou navigation privée)."
       );
     }
   };
 
-  // Export PDF
-  const exportPDF = async () => {
-    setIsLoading(true);
-    try {
-      // TODO: Implémenter l'export PDF
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      toast.success("PDF généré avec succès !");
-    } catch (error) {
-      toast.error("Erreur lors de la génération du PDF");
-    } finally {
-      setIsLoading(false);
-    }
+  const restart = () => {
+    clearDraft();
+    setFormData(createEmptyBusinessPlan());
+    setCurrentPage(1);
+    setLastSavedAt(null);
+    setFormKey((key) => key + 1);
+    setShowResetConfirm(false);
+    toast.success("Nouveau business plan : le brouillon précédent a été effacé.");
+  };
+
+  const formProps = {
+    data: formData,
+    onUpdate: handleDataUpdate,
+    onValidate: handlePageValidation,
+    isLoading: false,
   };
 
   return (
@@ -317,50 +159,67 @@ const BusinessPlanPage: React.FC = () => {
                   Business Plan - {formData.titre || "Nouveau projet"}
                 </h1>
                 <p className="text-sm text-gray-600">
-                  Étape {currentPage} sur 8 • {calculateProgress()}% complété
+                  Étape {currentPage} sur {TOTAL_PAGES} • {progress}% complété
+                </p>
+                <p className="text-xs text-gray-500" aria-live="polite">
+                  {!storageAvailable
+                    ? "⚠️ Sauvegarde impossible sur cet appareil"
+                    : lastSavedAt
+                    ? `Brouillon enregistré sur cet appareil à ${formatTime(lastSavedAt)}`
+                    : "Brouillon non enregistré"}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {/* Fonctions pas encore disponibles : affichées comme telles, jamais simulées. */}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => askAssistant()}
-                disabled={isLoading}
-                className="border-[#751F20]/30 text-[#751F20] hover:bg-[#751F20]/10"
+                disabled
+                title={COMING_SOON}
+                aria-label={`Assistant IA : ${COMING_SOON.toLowerCase()}`}
+                className="border-gray-300 text-gray-400 cursor-not-allowed"
               >
                 <HelpCircle className="w-4 h-4 mr-2" />
                 Assistant IA
+                <span className="ml-2 text-[10px] uppercase tracking-wide bg-gray-100 rounded px-1.5 py-0.5">
+                  Bientôt
+                </span>
               </Button>
 
               <Button
                 variant="outline"
                 size="sm"
-                onClick={saveBusinessPlan}
-                disabled={isSaving}
+                onClick={() => setShowResetConfirm(true)}
                 className="border-[#751F20]/30 text-[#751F20] hover:bg-[#751F20]/10"
               >
-                {isSaving ? (
-                  <LoadingSpinner size="sm" />
-                ) : (
-                  <Save className="w-4 h-4 mr-2" />
-                )}
+                <RotateCcw className="w-4 h-4 mr-2" />
+                Recommencer
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={saveNow}
+                className="border-[#751F20]/30 text-[#751F20] hover:bg-[#751F20]/10"
+              >
+                <Save className="w-4 h-4 mr-2" />
                 Sauvegarder
               </Button>
 
               <Button
                 size="sm"
-                onClick={exportPDF}
-                disabled={isLoading}
-                className="!bg-gradient-to-r from-[#751F20] to-[#8B2635] hover:from-[#5a1618] hover:to-[#6b1e2a] shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
+                disabled
+                title={COMING_SOON}
+                aria-label={`Exporter en PDF : ${COMING_SOON.toLowerCase()}`}
+                className="!bg-gray-300 !text-gray-600 cursor-not-allowed"
               >
-                {isLoading ? (
-                  <LoadingSpinner size="sm" />
-                ) : (
-                  <Download className="w-4 h-4 mr-2" />
-                )}
+                <Download className="w-4 h-4 mr-2" />
                 Exporter PDF
+                <span className="ml-2 text-[10px] uppercase tracking-wide bg-white/60 rounded px-1.5 py-0.5">
+                  Bientôt
+                </span>
               </Button>
             </div>
           </div>
@@ -371,7 +230,8 @@ const BusinessPlanPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar avec navigation */}
           <div className="lg:col-span-1">
-            <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-[#751F20]/10 fixed left-4 top-24 bottom-4 w-80 flex flex-col z-40 lg:left-8 lg:w-80">
+            {/* Barre latérale fixe sur grand écran ; bloc normal (non superposé) sur mobile. */}
+            <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-[#751F20]/10 flex flex-col lg:fixed lg:left-8 lg:top-24 lg:bottom-4 lg:w-80 lg:z-40 lg:overflow-y-auto">
               <div className="flex items-center space-x-2 mb-6 flex-shrink-0 p-6 pb-0">
                 <div className="w-2 h-8 bg-gradient-to-b from-[#751F20] to-[#8B2635] rounded-full"></div>
                 <h3 className="font-bold text-gray-900">Navigation</h3>
@@ -441,74 +301,40 @@ const BusinessPlanPage: React.FC = () => {
           </div>
 
           {/* Contenu principal */}
-          <div className="lg:col-span-3 lg:ml-96 ml-0">
+          <div className="lg:col-span-3 lg:ml-96 ml-0" key={formKey}>
             <AnimatePresence mode="wait">
               {currentPage === 1 ? (
                 <Page1IdeeForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(1, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 2 ? (
                 <Page2MarcheForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(2, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 3 ? (
                 <Page3RessourcesForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(3, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 4 ? (
                 <Page4CoutsForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(4, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 5 ? (
                 <Page5FinancementGlobalForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(5, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 6 ? (
                 <Page6PlanFinancementForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(6, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : currentPage === 7 ? (
                 <Page7RemboursementCashflowForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(7, isValid)}
-                  isLoading={isLoading}
-                />
-              ) : currentPage === 8 ? (
-                <Page8CompteResultatForm
-                  data={formData}
-                  onUpdate={handleDataUpdate}
-                  onValidate={(isValid) => handlePageValidation(8, isValid)}
-                  isLoading={isLoading}
+                  {...formProps}
                 />
               ) : (
-                <div className="bg-white rounded-2xl p-8 shadow-xl border border-[#751F20]/10">
-                  <h3 className="text-xl font-semibold text-gray-900 mb-4">
-                    Page {currentPage} - En développement
-                  </h3>
-                  <p className="text-gray-600">
-                    Cette page sera implémentée prochainement selon la structure
-                    CCI officielle.
-                  </p>
-                </div>
+                <Page8CompteResultatForm
+                  {...formProps}
+                />
               )}
             </AnimatePresence>
 
@@ -530,10 +356,10 @@ const BusinessPlanPage: React.FC = () => {
 
               <div className="flex items-center space-x-4">
                 <div className="text-sm text-gray-600 font-medium">
-                  Étape {currentPage} sur 8
+                  Étape {currentPage} sur {TOTAL_PAGES}
                 </div>
                 <div className="flex space-x-1">
-                  {Array.from({ length: 8 }, (_, i) => (
+                  {Array.from({ length: TOTAL_PAGES }, (_, i) => (
                     <div
                       key={i + 1}
                       className={`w-2 h-2 rounded-full transition-all duration-300 ${
@@ -550,10 +376,10 @@ const BusinessPlanPage: React.FC = () => {
 
               <Button
                 onClick={nextPage}
-                disabled={currentPage === 8}
+                disabled={currentPage === TOTAL_PAGES}
                 className="!bg-gradient-to-r from-[#751F20] to-[#8B2635] hover:from-[#5a1618] hover:to-[#6b1e2a] disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
               >
-                {currentPage === 8 ? "Terminer" : "Suivant"}
+                Suivant
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </motion.div>
@@ -561,18 +387,23 @@ const BusinessPlanPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal Assistant IA */}
+      {/* Confirmation avant d'effacer le brouillon */}
       <Modal
-        isOpen={showAssistant}
-        onClose={() => setShowAssistant(false)}
-        title="Assistant IA"
+        isOpen={showResetConfirm}
+        onClose={() => setShowResetConfirm(false)}
+        title="Recommencer un nouveau business plan ?"
       >
         <div className="space-y-4">
-          <p className="text-gray-600">{assistantMessage}</p>
-
+          <p className="text-gray-600">
+            Le brouillon enregistré sur cet appareil sera définitivement effacé.
+            Cette action est irréversible.
+          </p>
           <div className="flex justify-end space-x-3">
-            <Button variant="outline" onClick={() => setShowAssistant(false)}>
-              Fermer
+            <Button variant="outline" onClick={() => setShowResetConfirm(false)}>
+              Annuler
+            </Button>
+            <Button onClick={restart} className="!bg-[#751F20] hover:!bg-[#5a1618]">
+              Effacer et recommencer
             </Button>
           </div>
         </div>

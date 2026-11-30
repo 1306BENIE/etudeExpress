@@ -29,7 +29,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
         await onExportExcel();
       }
       toast.success(`Rapport ${type.toUpperCase()} téléchargé avec succès !`);
-    } catch (error) {
+    } catch {
       toast.error(`Erreur lors de l'export ${type.toUpperCase()}`);
     } finally {
       setIsExporting(null);

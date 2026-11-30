@@ -134,6 +134,17 @@ const studySchema = new Schema<IStudy>({
   },
 }, {
   timestamps: true,
+  // Le frontend attend `id` (et non `_id`) : même sérialisation que les autres modèles.
+  toJSON: {
+    virtuals: true,
+    versionKey: false,
+    transform: (_doc, ret: Record<string, unknown>) => {
+      ret.id = String(ret._id);
+      delete ret._id;
+      ret.userId = String(ret.userId);
+      return ret;
+    },
+  },
 });
 
 // Indexes for better performance

@@ -97,6 +97,21 @@ describe("Études", () => {
     expect(res.body.data.pagination.limit).toBe(50);
   });
 
+  it("sérialise les études avec `id` (et non `_id`), comme attendu par le frontend", async () => {
+    const { token, payload } = await registerUser();
+    const user = await User.findOne({ email: payload.email });
+    const study = await createStudyFor(user?._id);
+
+    const list = await request(app).get("/api/studies").set("Authorization", `Bearer ${token}`);
+    const one = await request(app)
+      .get(`/api/studies/${study.id as string}`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(list.body.data.studies[0].id).toBe(study.id);
+    expect(list.body.data.studies[0]).not.toHaveProperty("_id");
+    expect(one.body.data.study.id).toBe(study.id);
+  });
+
   it("répond 400 (et non 500) pour un identifiant d'étude mal formé", async () => {
     const { token } = await registerUser();
     const res = await request(app)

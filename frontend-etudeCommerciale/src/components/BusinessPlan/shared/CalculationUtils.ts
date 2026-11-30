@@ -180,21 +180,24 @@ export class BusinessPlanCalculations {
         if (data.ressources.employes.nombre < 0) errors.push('Le nombre d\'employés ne peut pas être négatif');
         break;
         
-      case 4: // Coûts
+      case 4: { // Coûts
         const totalCouts = this.calculateCoutsTotal(data).value;
         if (totalCouts <= 0) errors.push('Le total des coûts doit être supérieur à 0');
         break;
+      }
         
-      case 5: // Financement Global
+      case 5: { // Financement Global
         const coutTotal = this.calculateCoutTotalProjet(data).value;
         if (coutTotal <= 0) errors.push('Le coût total du projet doit être supérieur à 0');
         if (data.financementGlobal.apportPersonnel < 0) errors.push('L\'apport personnel ne peut pas être négatif');
         break;
+      }
         
-      case 6: // Plan de Financement
+      case 6: { // Plan de Financement
         const totalFinancement = this.calculatePlanFinancementTotal(data).value;
         if (totalFinancement <= 0) errors.push('Le total du financement doit être supérieur à 0');
         break;
+      }
         
       case 7: // Remboursement
         if (data.remboursementCashflow.planRemboursement.montantEmprunt < 0) {
@@ -205,10 +208,11 @@ export class BusinessPlanCalculations {
         }
         break;
         
-      case 8: // Compte de Résultat
+      case 8: { // Compte de Résultat
         const hasValidData = data.compteResultat.mois.some(m => m.totalVentes > 0);
         if (!hasValidData) errors.push('Au moins un mois doit avoir des ventes supérieures à 0');
         break;
+      }
     }
     
     return {

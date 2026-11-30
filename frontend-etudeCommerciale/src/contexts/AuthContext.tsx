@@ -1,82 +1,76 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authService } from '../services/authService';
-import { User, RegisterData as AuthRegisterData } from '../types/auth';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { authService } from "../services/authService";
+import { AUTH_TOKEN_KEY, setUnauthorizedHandler } from "../config/api";
+import { User, RegisterData } from "../types/auth";
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (userData: AuthRegisterData) => Promise<void>;
-  logout: () => void;
   isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (userData: RegisterData) => Promise<void>;
+  logout: () => void;
 }
-
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth doit être utilisé à l'intérieur d'un AuthProvider");
   }
   return context;
 };
 
-interface AuthProviderProps {
-  children: ReactNode;
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const logout = useCallback(() => {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    setUser(null);
+  }, []);
+
+  // Session expirée ou jeton révoqué : l'API renvoie 401, on se déconnecte proprement.
   useEffect(() => {
-    const initAuth = async () => {
+    setUnauthorizedHandler(() => setUser(null));
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      if (!localStorage.getItem(AUTH_TOKEN_KEY)) {
+        setIsLoading(false);
+        return;
+      }
       try {
-        const token = localStorage.getItem('authToken');
-        if (token) {
-          const userData = await authService.getCurrentUser();
-          setUser(userData);
-        }
-      } catch (error) {
-        localStorage.removeItem('authToken');
+        setUser(await authService.getCurrentUser());
+      } catch {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
       } finally {
         setIsLoading(false);
       }
     };
-
-    initAuth();
+    void restoreSession();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const { user: userData, token } = await authService.login(email, password);
-    localStorage.setItem('authToken', token);
-    setUser(userData);
-  };
+  const login = useCallback(async (email: string, password: string) => {
+    const { user: loggedUser, token } = await authService.login(email, password);
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    setUser(loggedUser);
+  }, []);
 
-  const register = async (userData: AuthRegisterData) => {
+  const register = useCallback(async (userData: RegisterData) => {
     const { user: newUser, token } = await authService.register(userData);
-    localStorage.setItem('authToken', token);
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
     setUser(newUser);
-  };
+  }, []);
 
-  const logout = () => {
-    localStorage.removeItem('authToken');
-    setUser(null);
-  };
-
-  const value = {
-    user,
-    isLoading,
-    login,
-    register,
-    logout,
-    isAuthenticated: !!user,
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, isLoading, isAuthenticated: user !== null, login, register, logout }),
+    [user, isLoading, login, register, logout]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
